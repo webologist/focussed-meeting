@@ -116,7 +116,11 @@ final class MeetingController
         $inviteeIds = array_values(array_unique(array_filter($inviteeIds, fn($id) => isset($members[$id]) && $id !== uid())));
         if ($newPeople && !is_admin()) { $errors[] = 'Only admins can invite new people. Pick teammates from the list, or ask an admin to invite them first.'; $newPeople = []; }
         foreach ($newPeople as $np) {
-            if (!filter_var($np['email'] ?? '', FILTER_VALIDATE_EMAIL) || trim((string)($np['name'] ?? '')) === '') { $errors[] = 'Each new invitee needs a name and a valid email.'; break; }
+            $npEmail = trim((string)($np['email'] ?? ''));
+            if (trim((string)($np['name'] ?? '')) === '') { $errors[] = 'Each new invitee needs a name.'; break; }
+            if ($npEmail !== '' && !filter_var($npEmail, FILTER_VALIDATE_EMAIL)) { $errors[] = 'One of the new invitees has an invalid email.'; break; }
+            if ($npEmail === '' && $viaEmail) { $errors[] = 'Email is on, so each new invitee needs an email. Turn Email off to send a personal invite only.'; break; }
+            if ($npEmail === '' && !$viaEmail && $viaWa && strlen(preg_replace('/\D/', '', (string)($np['phone'] ?? ''))) < 10) { $errors[] = 'Each new invitee needs a WhatsApp number when there is no email.'; break; }
         }
         if (count($inviteeIds) + count($newPeople) === 0) $errors[] = 'Add at least one invitee.';
         if ($errors) {
@@ -138,8 +142,10 @@ final class MeetingController
 
         // Invite new people as participants (registration is required to take part). Admins only.
         foreach ($newPeople as $np) {
-            $email = mb_strtolower(trim($np['email']));
-            $existing = DB::one('SELECT id, org_id FROM users WHERE email = ?', [$email]);
+            $email = mb_strtolower(trim((string)($np['email'] ?? '')));
+            $hasEmail = $email !== '';
+            if (!$hasEmail) $email = 'noemail-' . bin2hex(random_bytes(8)) . '@no-email.invalid';
+            $existing = $hasEmail ? DB::one('SELECT id, org_id FROM users WHERE email = ?', [$email]) : null;
             if ($existing) {
                 if ((int)$existing['org_id'] !== org_id()) { flash('error', "$email already uses " . config('app.name') . ' with another company, so they can’t be invited here.'); continue; }
                 $inviteeIds[] = (int)$existing['id'];
@@ -153,7 +159,7 @@ final class MeetingController
             $newId = DB::insert('users', ['org_id' => org_id(), 'name' => mb_substr(trim($np['name']), 0, 120), 'email' => $email, 'phone' => trim((string)($np['phone'] ?? '')) ?: null,
                 'role' => 'participant', 'status' => 'invited', 'invited_by' => uid(), 'created_at' => now_utc()]);
             DB::insert('user_settings', ['user_id' => $newId]);
-            AuthController::sendInvite($newId, user()['name'], user()['org_name']);
+            if ($hasEmail) AuthController::sendInvite($newId, user()['name'], user()['org_name']);
             $inviteeIds[] = $newId;
         }
         $inviteeIds = array_values(array_unique(array_merge([uid()], $inviteeIds)));

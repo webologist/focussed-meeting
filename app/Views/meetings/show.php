@@ -169,7 +169,7 @@ $carriedPanel = function () use ($carried): string {
       $text = Meetings::inviteText($m, $agenda, $m['organizer_name']);
       $subject = 'Invitation: ' . $m['title'] . ' · ' . fmt_date($m['meeting_date'], false) . ', ' . fmt_time($m['start_time']);
       $clip = fn(string $t) => mb_strlen($t) > 1800 ? mb_substr($t, 0, 1800) . '…' : $t;
-      $mailto = 'mailto:' . implode(',', array_map('rawurlencode', array_column($others, 'email'))) . '?subject=' . rawurlencode($subject) . '&body=' . rawurlencode($clip($text));
+      $mailto = 'mailto:' . implode(',', array_map('rawurlencode', array_filter(array_column($others, 'email'), 'has_email'))) . '?subject=' . rawurlencode($subject) . '&body=' . rawurlencode($clip($text));
     ?>
     <div class="panel personal-invite"><div class="panel-h"><h2>Personal invite</h2><span class="faint small">Hand out a letter, or share from your own phone or mail app</span></div>
       <div class="panel-b stack">
@@ -183,9 +183,9 @@ $carriedPanel = function () use ($carried): string {
         <?php if ($others): ?>
         <div class="list">
           <?php foreach ($others as $i): $d = preg_replace('/\D/', '', (string)($i['phone'] ?? '')); $one = Meetings::inviteText($m, $agenda, $m['organizer_name'], $i['name']); ?>
-          <div class="li"><?= avatar($i) ?><div style="min-width:0"><div class="title"><?= e($i['name']) ?></div><div class="meta"><span class="mono"><?= e($i['email']) ?></span><?= $i['phone'] ? ' · <span class="mono">' . e($i['phone']) . '</span>' : '' ?></div></div>
+          <div class="li"><?= avatar($i) ?><div style="min-width:0"><div class="title"><?= e($i['name']) ?></div><div class="meta"><?php if (has_email($i['email'])): ?><span class="mono"><?= e($i['email']) ?></span><?php endif; ?><?= $i['phone'] ? (has_email($i['email']) ? ' · ' : '') . '<span class="mono">' . e($i['phone']) . '</span>' : '' ?></div></div>
             <div class="row" style="gap:6px;margin-left:auto">
-              <a class="btn sm ghost" href="<?= e('mailto:' . rawurlencode($i['email']) . '?subject=' . rawurlencode($subject) . '&body=' . rawurlencode($clip($one))) ?>" title="Email <?= e($i['name']) ?> from your mail app"><?= icon('mail', 14) ?>Email</a>
+              <?php if (has_email($i['email'])): ?><a class="btn sm ghost" href="<?= e('mailto:' . rawurlencode($i['email']) . '?subject=' . rawurlencode($subject) . '&body=' . rawurlencode($clip($one))) ?>" title="Email <?= e($i['name']) ?> from your mail app"><?= icon('mail', 14) ?>Email</a><?php endif; ?>
               <?php if (strlen($d) >= 10): ?><a class="btn sm ghost" href="https://wa.me/<?= e($d) ?>?text=<?= e(rawurlencode($one)) ?>" target="_blank" rel="noopener" title="WhatsApp <?= e($i['name']) ?> from your phone"><?= icon('send', 14) ?>WhatsApp</a><?php endif; ?>
             </div></div>
           <?php endforeach; ?>
@@ -235,7 +235,7 @@ $carriedPanel = function () use ($carried): string {
     <?php endif; ?>
     <div class="panel"><div class="panel-h"><h2>Invitees</h2><span class="faint small">Sent via <?= e(implode(' + ', $channels)) ?></span></div>
       <div class="list"><?php foreach ($invitees as $i): ?>
-        <div class="li"><?= avatar($i) ?><div style="min-width:0"><div class="title"><?= e($i['name']) ?><?= (int)$i['id'] === uid() ? ' (you)' : '' ?></div><div class="meta"><?php if ($i['title']): ?><span><?= e($i['title']) ?></span><?php endif; ?><span class="mono"><?= e($i['email']) ?></span><?= $i['status'] === 'invited' ? '<span class="pill s-pending">Not registered yet</span>' : '' ?></div></div>
+        <div class="li"><?= avatar($i) ?><div style="min-width:0"><div class="title"><?= e($i['name']) ?><?= (int)$i['id'] === uid() ? ' (you)' : '' ?></div><div class="meta"><?php if ($i['title']): ?><span><?= e($i['title']) ?></span><?php endif; ?><?php if (has_email($i['email'])): ?><span class="mono"><?= e($i['email']) ?></span><?php endif; ?><?= $i['status'] === 'invited' ? '<span class="pill s-pending">Not registered yet</span>' : '' ?></div></div>
           <span class="pill <?= (int)$i['id'] === (int)$m['organizer_id'] ? 'p-admin' : ($i['rsvp'] === 'yes' ? 's-done' : ($i['rsvp'] === 'no' ? 'p-high' : 's-neutral')) ?>"><?= e((int)$i['id'] === (int)$m['organizer_id'] ? 'Host' : $rsvpLabels[$i['rsvp']]) ?></span></div>
       <?php endforeach; ?></div></div>
   </div>

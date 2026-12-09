@@ -14,6 +14,7 @@ final class Notifier
     /** Queue and try to send an email right away. $orgId = null for platform/system emails. */
     public static function email(?int $orgId, string $to, string $toName, string $subject, string $html, array $attachments = [], bool $sendNow = true): int
     {
+        if (!has_email($to)) return 0;
         $id = DB::insert('outbox', [
             'org_id' => $orgId, 'channel' => 'email', 'to_address' => $to, 'to_name' => $toName, 'subject' => $subject,
             'body_html' => $html, 'body_text' => self::toText($html),

@@ -9,6 +9,9 @@ use App\Core\View;
 function config(string $key, mixed $default = null): mixed { return Config::get($key, $default); }
 
 /** HTML-escape for output. Use for every piece of user data printed into a page. */
+/** People added for a personal invite only get an internal placeholder address (never emailed). */
+function has_email(?string $e): bool { return $e !== null && $e !== '' && !str_ends_with(mb_strtolower($e), '@no-email.invalid'); }
+
 function e(mixed $v): string { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
 function url(string $path = '', array $query = []): string

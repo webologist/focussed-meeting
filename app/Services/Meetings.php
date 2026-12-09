@@ -253,7 +253,7 @@ final class Meetings
         $failed = 0;
         foreach ($invitees as $i) {
             if ((int)$i['id'] === (int)$m['organizer_id']) continue;
-            if ($m['sent_email']) {
+            if ($m['sent_email'] && has_email($i['email'])) {
                 $body = '<p>Hi ' . e(explode(' ', $i['name'])[0]) . ', you’re invited to <b>' . e($m['title']) . '</b>.</p>'
                     . ($note !== '' ? '<p style="border-left:3px solid #1F6F78;padding:2px 0 2px 12px;white-space:pre-wrap">' . e($note) . '</p>' : '')
                     . '<p><span style="color:#7B8794">When</span> ' . e($when) . ($repeats !== '' ? '<br><span style="color:#7B8794">Repeats</span> ' . e(mb_substr($repeats, 8)) : '') . '<br><span style="color:#7B8794">Where</span> ' . (preg_match('~^https?://~', $where) ? '<a href="' . e($where) . '">' . e($where) . '</a>' : e($where))

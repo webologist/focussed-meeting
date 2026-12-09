@@ -450,13 +450,17 @@
     // Invitees
     $('#member-list').addEventListener('change', () => { renderAgenda(); countInvitees(); });
     function renderPeople() {
-      $('#np-list').innerHTML = people.map((p, i) => `<span class="chip">${esc(p.name)} · ${esc(p.email)}<button type="button" data-rmp="${i}" aria-label="Remove">×</button></span>`).join('');
+      $('#np-list').innerHTML = people.map((p, i) => `<span class="chip">${esc(p.name)}${p.email || p.phone ? ' · ' + esc(p.email || p.phone) : ''}<button type="button" data-rmp="${i}" aria-label="Remove">×</button></span>`).join('');
       countInvitees();
     }
     $('#np-list').addEventListener('click', e => { const b = e.target.closest('[data-rmp]'); if (b) { people.splice(+b.dataset.rmp, 1); renderPeople(); } });
     if ($('#np-add')) $('#np-add').addEventListener('click', () => {
       const name = $('#np-name').value.trim(), email = $('#np-email').value.trim(), phone = $('#np-phone').value.trim();
-      if (!name || !/^\S+@\S+\.\S+$/.test(email)) { $('#np-email').focus(); $('#np-email').setCustomValidity('Enter a name and a valid email'); $('#np-email').reportValidity(); setTimeout(() => $('#np-email').setCustomValidity(''), 2000); return; }
+      const chk = n => { const c = document.querySelector('input[name="' + n + '"]'); return !!(c && c.checked && !c.disabled); };
+      const needEmail = chk('via_email'), needPhone = !needEmail && chk('via_whatsapp');
+      const emailOk = /^\S+@\S+\.\S+$/.test(email), phoneOk = phone.replace(/\D/g, '').length >= 10;
+      const bad = !name ? ['#np-name', 'Enter a name'] : (needEmail || email) && !emailOk ? ['#np-email', 'Enter a valid email'] : needPhone && !phoneOk ? ['#np-phone', 'Enter a WhatsApp number'] : null;
+      if (bad) { const f = $(bad[0]); f.focus(); f.setCustomValidity(bad[1]); f.reportValidity(); setTimeout(() => f.setCustomValidity(''), 2000); return; }
       people.push({ name, email, phone }); $('#np-name').value = $('#np-email').value = $('#np-phone').value = ''; renderPeople(); $('#np-name').focus();
     });
     function countInvitees() { const n = $$('#member-list input:checked').length + people.length; $('#inv-count').textContent = n + (n === 1 ? ' person' : ' people') + ' invited'; }
