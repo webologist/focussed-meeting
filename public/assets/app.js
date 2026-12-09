@@ -113,12 +113,14 @@
     window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
     const dlg = $('#minutes-confirm');
     minutes.addEventListener('submit', e => {
-      if (minutes.dataset.confirmed === '1' || !dlg) { dirty = false; return; }
+      const att = $('#attendance');
+      // Attendance incomplete: no "finalise" question, the server keeps the text and lists who is left
+      if (minutes.dataset.confirmed === '1' || !dlg || (att && +att.dataset.unmarked > 0)) { dirty = false; return; }
       e.preventDefault();
       const boxes = $$('textarea[name^="discussion"]', minutes).filter(t => !t.readOnly);
       const blank = boxes.filter(t => !t.value.trim());
-      const present = $$('.attend input[type=checkbox]', minutes).filter(c => c.checked).length;
-      const total = $$('.attend input[type=checkbox]', minutes).length;
+      const present = att ? att.dataset.present : 0;
+      const total = att ? att.dataset.total : 0;
       const items = [
         (boxes.length - blank.length) + ' of ' + boxes.length + ' agenda points have minutes',
         present + ' of ' + total + ' people marked present',

@@ -135,6 +135,12 @@ final class Meetings
         return $rows;
     }
 
+    /** Names of invitees the host has not yet marked present or absent (a waiting "I attended" request counts as unmarked). */
+    public static function unmarked(array $invitees): array
+    {
+        return array_values(array_column(array_filter($invitees, fn($i) => !(int)$i['attended'] && !in_array((string)($i['attend_req'] ?? ''), ['absent', 'declined'], true)), 'name'));
+    }
+
     public static function invitees(int $meetingId): array
     {
         return DB::all('SELECT u.id, u.name, u.email, u.phone, u.title, u.status, i.attended, i.attend_req, i.rsvp FROM meeting_invitees i JOIN users u ON u.id = i.user_id WHERE i.meeting_id = ? ORDER BY u.name', [$meetingId]);

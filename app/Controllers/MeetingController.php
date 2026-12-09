@@ -342,6 +342,11 @@ final class MeetingController
             $present = array_map('intval', (array)($_POST['attended'] ?? []));
             foreach (Meetings::invitees($id) as $i) DB::run('UPDATE meeting_invitees SET attended = ? WHERE meeting_id = ? AND user_id = ?', [in_array((int)$i['id'], $present, true) ? 1 : 0, $id, $i['id']]);
         }
+        // Attendance is compulsory: the typed text is kept, but the minutes are not finalised until everyone is marked.
+        if ($names = Meetings::unmarked(Meetings::invitees($id))) {
+            flash('error', 'Your text is saved, but the minutes are not final yet. ' . ($canManage ? 'Mark attendance for: ' : 'The host still has to mark attendance for: ') . implode(', ', $names) . '.');
+            redirect('meetings/' . $id . '#attendance');
+        }
         DB::update('meetings', ['minutes_locked_at' => now_utc(), 'updated_at' => now_utc()], ['id' => $id]); // saving locks the minutes
         Audit::log('meeting.minutes_saved', 'meeting', $id);
         $blank = (int)DB::value("SELECT COUNT(*) FROM agenda_items ai WHERE ai.meeting_id = ? AND " . Meetings::ON_AGENDA . " AND (ai.discussion IS NULL OR ai.discussion = '')", [$id]);
@@ -470,6 +475,11 @@ final class MeetingController
         $action = (string)input('action');
         $target = (int)input('user_id');
         if (!empty($m['minutes_locked_at'])) { flash('error', 'The minutes are locked, so attendance is fixed.'); redirect('meetings/' . $id . '#attendance'); }
+        if ($canManage && $action === 'rest_absent') {
+            DB::run("UPDATE meeting_invitees SET attend_req = 'absent' WHERE meeting_id = ? AND attended = 0 AND attend_req IS NULL", [$id]);
+            Audit::log('meeting.attendance_' . $action, 'meeting', $id);
+            redirect('meetings/' . $id . '#attendance');
+        }
         $row = DB::one('SELECT 1 AS x FROM meeting_invitees WHERE meeting_id = ? AND user_id = ?', [$id, $target]);
         if (!$row) { flash('error', 'That person is not invited to this meeting.'); redirect('meetings/' . $id . '#attendance'); }
 
@@ -477,7 +487,7 @@ final class MeetingController
             if ($action === 'mark' || $action === 'approve') {
                 DB::run('UPDATE meeting_invitees SET attended = 1, attend_req = NULL WHERE meeting_id = ? AND user_id = ?', [$id, $target]);
             } elseif ($action === 'unmark') {
-                DB::run('UPDATE meeting_invitees SET attended = 0, attend_req = NULL WHERE meeting_id = ? AND user_id = ?', [$id, $target]);
+                DB::run("UPDATE meeting_invitees SET attended = 0, attend_req = 'absent' WHERE meeting_id = ? AND user_id = ?", [$id, $target]);
             } else {
                 DB::run("UPDATE meeting_invitees SET attended = 0, attend_req = 'declined' WHERE meeting_id = ? AND user_id = ?", [$id, $target]);
                 if ($target !== uid()) Notifier::inApp($target, 'Your attendance for "' . $m['title'] . '" was not approved.', 'meetings/' . $id);
@@ -519,6 +529,7 @@ final class MeetingController
         $m = Access::meeting($id);
         if (!Access::canManageMeeting($m)) abort(403);
         if ($m['status'] !== 'completed') { flash('error', 'Mark the meeting as over and record the minutes first.'); redirect('meetings/' . $id); }
+        if (empty($m['minutes_locked_at']) && Meetings::unmarked(Meetings::invitees($id))) { flash('error', 'Mark attendance and save the minutes first.'); redirect('meetings/' . $id . '#attendance'); }
         $lang = Translator::configured() ? Translator::valid(input('lang')) : null;
         $link = 'meetings/' . $id . '/mom' . ($lang ? '?lang=' . $lang : '');
         $count = 0;

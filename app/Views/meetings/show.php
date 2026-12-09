@@ -23,22 +23,25 @@ $attendancePanel = function () use ($m, $invitees, $canManage, $locked, $attOpen
     $act = fn(int $uid, string $a, string $label, string $cls = '') => '<form method="post" action="' . e(path('meetings/' . $m['id'] . '/attendance')) . '" class="inline">' . csrf_field()
         . '<input type="hidden" name="user_id" value="' . $uid . '"><button class="btn sm ' . $cls . '" name="action" value="' . $a . '" type="submit">' . $label . '</button></form>';
     ob_start(); ?>
-  <div class="panel" id="attendance"><div class="panel-h"><h2>Attendance</h2><span class="faint small"><?= count(array_filter($invitees, fn($i) => $i['attended'])) ?> of <?= count($invitees) ?> present<?= $attPending && $canManage ? ' · ' . $attPending . ' to approve' : '' ?></span></div>
+  <?php $unmarked = count(\App\Services\Meetings::unmarked($invitees)); ?>
+  <div class="panel" id="attendance" data-present="<?= count(array_filter($invitees, fn($i) => $i['attended'])) ?>" data-total="<?= count($invitees) ?>" data-unmarked="<?= $unmarked ?>"><div class="panel-h"><h2>Attendance</h2><span class="faint small"><?= count(array_filter($invitees, fn($i) => $i['attended'])) ?> of <?= count($invitees) ?> present<?= $attPending && $canManage ? ' · ' . $attPending . ' to approve' : '' ?></span></div>
     <div class="panel-b stack">
-      <?php if ($canManage && !$locked): ?><div class="faint small">Mark who was there. Invitees can also say they attended, and you approve or decline.</div>
+      <?php if ($canManage && !$locked): ?><div class="faint small">Mark everyone present or absent; the minutes can’t be finalised until you do. Invitees can also say they attended, and you approve or decline.</div>
+        <?php if ($unmarked): ?><div class="row"><b class="small"><?= $unmarked ?> not marked</b><form method="post" action="<?= e(path('meetings/' . $m['id'] . '/attendance')) ?>" class="inline"><?= csrf_field() ?><button class="btn sm" name="action" value="rest_absent" type="submit">Mark the rest absent</button></form></div><?php endif; ?>
       <?php elseif ($locked): ?><div class="faint small">The minutes are locked, so attendance is fixed. The host can unlock them to change it.</div>
       <?php elseif ($attOpen): ?><div class="faint small">Say you attended. The host confirms it.</div><?php endif; ?>
       <?php foreach ($invitees as $i): $uid = (int)$i['id']; $req = (string)($i['attend_req'] ?? '');
         if ($i['attended']) $pill = '<span class="pill s-done">Present</span>';
         elseif ($req === 'pending') $pill = '<span class="pill s-pending">Awaiting approval</span>';
         elseif ($req === 'declined') $pill = '<span class="pill p-high">Not approved</span>';
+        elseif ($req === 'absent') $pill = '<span class="pill s-neutral">Absent</span>';
         else $pill = '<span class="pill s-neutral">Not marked</span>'; ?>
       <div class="li"><?= avatar($i) ?><div style="min-width:0"><div class="title"><?= e($i['name']) ?><?= $uid === uid() ? ' (you)' : '' ?></div></div>
         <div class="att-act"><?= $pill ?>
           <?php if ($canManage && !$locked): ?>
             <?php if ($req === 'pending' && !$i['attended']): ?><?= $act($uid, 'approve', 'Approve', 'primary') ?><?= $act($uid, 'decline', 'Decline') ?>
             <?php elseif ($i['attended']): ?><?= $act($uid, 'unmark', 'Mark absent') ?>
-            <?php else: ?><?= $act($uid, 'mark', 'Mark present') ?><?php endif; ?>
+            <?php else: ?><?= $act($uid, 'mark', 'Mark present') ?><?= $req === '' ? $act($uid, 'unmark', 'Mark absent') : '' ?><?php endif; ?>
           <?php elseif ($uid === uid() && $attOpen && !$i['attended'] && $req !== 'pending'): ?><?= $act($uid, 'request', $req === 'declined' ? 'Ask again' : 'I attended', 'primary') ?><?php endif; ?>
         </div></div>
       <?php endforeach; ?>
