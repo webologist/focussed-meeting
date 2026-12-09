@@ -301,7 +301,7 @@
     }
   });
 
-  // ---- Meeting alerts: a pop-up shortly before a meeting starts and 5 minutes before it ends ----
+  // ---- Meeting alerts: a pop-up before a meeting starts, 5 minutes before it ends, and when minutes are ready ----
   (function () {
     if (!$('.app')) return;
     const url = base.replace(/\/?$/, '/') + 'notifications/poll';
@@ -315,13 +315,16 @@
       }
       return box;
     };
+    // Closed "minutes ready" pop-ups are remembered in this browser so they don't return on the next page.
+    const closed = k => { try { return !!localStorage.getItem('mf-closed-' + k); } catch (e) { return false; } };
     const show = a => {
-      if (seen.has(a.key)) return; seen.add(a.key);
+      if (seen.has(a.key) || closed(a.key)) return; seen.add(a.key);
+      const mom = a.kind === 'mom';
       const t = document.createElement('div'); t.className = 'toast ' + a.kind;
-      t.innerHTML = '<div class="t-head"><span class="t-kind">' + (a.kind === 'end' ? 'Meeting ending soon' : 'Meeting starting soon') + '</span><button type="button" class="t-x" aria-label="Dismiss">×</button></div>'
+      t.innerHTML = '<div class="t-head"><span class="t-kind">' + (mom ? 'Minutes ready' : a.kind === 'end' ? 'Meeting ending soon' : 'Meeting starting soon') + '</span><button type="button" class="t-x" aria-label="Dismiss">×</button></div>'
         + '<div class="t-text">' + esc(a.text) + '</div><div class="t-when">' + esc(a.when) + '</div>'
-        + '<div class="t-actions"><a class="btn sm primary" href="' + esc(a.url) + '">Open meeting</a>' + (a.join ? '<a class="btn sm" href="' + esc(a.join) + '" target="_blank" rel="noopener">Join</a>' : '') + '</div>';
-      t.querySelector('.t-x').addEventListener('click', () => t.remove());
+        + '<div class="t-actions"><a class="btn sm primary" href="' + esc(a.url) + '">' + (mom ? 'Open minutes' : 'Open meeting') + '</a>' + (a.join ? '<a class="btn sm" href="' + esc(a.join) + '" target="_blank" rel="noopener">Join</a>' : '') + '</div>';
+      t.querySelector('.t-x').addEventListener('click', () => { t.remove(); if (mom) try { localStorage.setItem('mf-closed-' + a.key, '1'); } catch (e) {} });
       container().appendChild(t);
       while (box.children.length > 4) box.firstChild.remove();
     };

@@ -506,41 +506,36 @@ final class MeetingController
     {
         $m = Access::meeting($id);
         Meetings::markMinutesSeen($m);
+        // Opening the minutes clears the "minutes are ready" alert.
+        DB::run('UPDATE notifications SET read_at = UTC_TIMESTAMP() WHERE user_id = ? AND read_at IS NULL AND (link = ? OR link LIKE ?)', [uid(), 'meetings/' . $id . '/mom', 'meetings/' . $id . '/mom?%']);
         echo self::momView('meetings/mom', $m, input('lang'), ['title' => 'Minutes: ' . $m['title']]);
     }
 
+    /** Tell the invitees the minutes are ready. In-app only (plus WhatsApp if the meeting used it); no email. */
     public function sendMom(int $id): void
     {
         $m = Access::meeting($id);
         if (!Access::canManageMeeting($m)) abort(403);
         if ($m['status'] !== 'completed') { flash('error', 'Mark the meeting as over and record the minutes first.'); redirect('meetings/' . $id); }
         $lang = Translator::configured() ? Translator::valid(input('lang')) : null;
-        $compose = function (callable $t) use ($m, $id): array {
-            $d = self::momData($m, $t);
-            return [
-                'body' => View::partial('meetings/_mom_email', $d),
-                'title' => $t('Minutes of meeting') . ': ' . $t($m['title']),
-                'open' => $t('Open the minutes'),
-                'wa' => $t('The minutes of this meeting are ready') . ': ' . $t($m['title']),
-                'invitees' => $d['invitees'],
-            ];
-        };
-        try {
-            $mail = $lang ? Translator::render($lang, $compose) : $compose(fn($s) => (string)$s);
-        } catch (\Throwable $e) {
-            flash('error', 'Couldn’t translate the minutes, so nothing was sent. ' . $e->getMessage());
-            redirect('meetings/' . $id . '/mom');
-        }
+        $link = 'meetings/' . $id . '/mom' . ($lang ? '?lang=' . $lang : '');
         $count = 0;
-        foreach ($mail['invitees'] as $i) {
-            Notifier::email(org_id(), $i['email'], $i['name'], 'Minutes: ' . $m['title'] . ' (' . fmt_date($m['meeting_date'], false) . ')', Notifier::layout($mail['title'], $mail['body'], $lang ? $mail['open'] : 'Open in ' . config('app.name'), url('meetings/' . $id . '/mom', ['lang' => $lang]), user()['org_name']));
-            if ($m['sent_whatsapp'] && $i['phone']) Notifier::whatsapp(org_id(), (string)$i['phone'], $i['name'], $lang ? $mail['wa'] . ': ' . url('meetings/' . $id . '/mom', ['lang' => $lang]) : "Minutes of \"{$m['title']}\" are ready: " . url('meetings/' . $id . '/mom'));
-            if ((int)$i['id'] !== uid()) Notifier::inApp((int)$i['id'], 'Minutes of "' . $m['title'] . '" are ready', 'meetings/' . $id . '/mom');
+        $notJoined = 0;
+        $noAccount = 0;
+        foreach (Meetings::invitees($id) as $i) {
+            if ($m['sent_whatsapp'] && $i['phone']) Notifier::whatsapp(org_id(), (string)$i['phone'], $i['name'], "Minutes of \"{$m['title']}\" are ready: " . url('meetings/' . $id . '/mom', ['lang' => $lang]));
+            if ((int)$i['id'] === uid()) continue;
+            if (!has_email($i['email'])) { $noAccount++; continue; } // personal-invite only: no way to sign in
+            Notifier::inApp((int)$i['id'], 'Minutes of "' . $m['title'] . '" are ready', $link);
             $count++;
+            if (DB::value('SELECT status FROM users WHERE id = ?', [(int)$i['id']]) === 'invited') $notJoined++;
         }
         DB::update('meetings', ['mom_sent_at' => now_utc()], ['id' => $id]);
         Audit::log('meeting.mom_sent', 'meeting', $id);
-        flash('success', 'Minutes sent to ' . plural($count, 'person', 'people') . ($lang ? ' in ' . Translator::LANGS[$lang] : '') . '.');
+        flash('success', ($count
+            ? 'In-app alert sent to ' . plural($count, 'person', 'people') . '.' . ($notJoined ? ' ' . $notJoined . ' of them ' . ($notJoined === 1 ? 'has' : 'have') . ' not joined yet and will see it only after joining.' : '')
+            : 'No one could be alerted in the app.')
+            . ($noAccount ? ' ' . plural($noAccount, 'person', 'people') . ' without an email can’t be alerted, so share or print the minutes for them.' : ''));
         redirect('meetings/' . $id . '/mom');
     }
 

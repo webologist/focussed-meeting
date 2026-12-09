@@ -15,7 +15,7 @@
       </div></details>
     <?php endif; ?>
     <?php if ($canManage): ?>
-    <form method="post" action="<?= e(path('meetings/' . $m['id'] . '/mom/send')) ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="lang" value="<?= e($lang) ?>"><button class="btn primary" type="submit" data-confirm="Email the minutes to all <?= count($invitees) ?> invitees<?= $lang && $translateReady ? ' in ' . e(Translator::LANGS[$lang]) : '' ?>?"><?= icon('send', 15) ?><?= $m['mom_sent_at'] ? 'Resend' : 'Send' ?> MoM to attendees</button></form>
+    <form method="post" action="<?= e(path('meetings/' . $m['id'] . '/mom/send')) ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="lang" value="<?= e($lang) ?>"><button class="btn primary" type="submit" data-confirm="Send an in-app alert that the minutes are ready<?= $lang && $translateReady ? ' (opens in ' . e(Translator::LANGS[$lang]) . ')' : '' ?>?"><?= icon('send', 15) ?><?= $m['mom_sent_at'] ? 'Alert attendees again' : 'Alert attendees' ?></button></form>
     <?php endif; ?>
   </div>
 </div>

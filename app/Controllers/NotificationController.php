@@ -20,6 +20,10 @@ final class NotificationController
     {
         header('Cache-Control: no-store');
         $alerts = MeetingAlerts::poll(uid(), org_id());
+        // "Minutes are ready" stays a pop-up until the person opens the minutes or closes it.
+        foreach (DB::all("SELECT id, body, link FROM notifications WHERE user_id = ? AND read_at IS NULL AND link LIKE 'meetings/%/mom%' ORDER BY id DESC LIMIT 3", [uid()]) as $n) {
+            $alerts[] = ['key' => 'n' . $n['id'], 'kind' => 'mom', 'text' => $n['body'], 'url' => path($n['link']), 'join' => null, 'when' => ''];
+        }
         json_response(['alerts' => $alerts, 'unread' => (int)DB::value('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL', [uid()])]);
     }
 
