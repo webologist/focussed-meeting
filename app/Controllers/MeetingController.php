@@ -255,6 +255,8 @@ final class MeetingController
                 if ($next) DB::run('UPDATE meetings SET series_id = ? WHERE series_id = ? AND id <> ?', [$next, $id, $id]);
             }
             DB::delete('meetings', ['id' => $id, 'org_id' => org_id()]);
+            // Alerts that open this meeting would now lead to "Page not found".
+            DB::run('DELETE FROM notifications WHERE link = ? OR link LIKE ? OR link LIKE ?', ['meetings/' . $id, 'meetings/' . $id . '/%', 'meetings/' . $id . '?%']);
         });
         foreach ($files as $f) @unlink(STORAGE_PATH . '/uploads/' . org_id() . '/' . basename($f['stored_name']));
         Audit::log('meeting.deleted', 'meeting', $id, ['title' => $m['title']]);
