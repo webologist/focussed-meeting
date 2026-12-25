@@ -78,6 +78,7 @@ $router->get('/decisions', 'DecisionController@index', ['auth']);
 // Projects
 $router->get('/projects', 'ProjectController@index', ['auth']);
 $router->post('/projects', 'ProjectController@store', ['auth']);
+$router->post('/projects/reorder', 'ProjectController@reorder', ['auth', 'admin']);
 $router->post('/projects/{id}', 'ProjectController@update', ['auth']);
 
 // Reports (admin)

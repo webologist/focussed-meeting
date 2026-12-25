@@ -49,10 +49,24 @@ final class Access
         return $a['status'] !== 'done' && (self::canEditAction($a) || self::approverId($a) === uid());
     }
 
+    /** False until database/migrate.php has added projects.sort_order, so a fresh deploy does not break. */
+    public static function projectsCanBeOrdered(): bool
+    {
+        static $has = null;
+        return $has ??= (bool)DB::one("SHOW COLUMNS FROM projects LIKE 'sort_order'");
+    }
+
+    /** Position after the last placed project; 0 while the company has never dragged one. */
+    public static function nextProjectPosition(): int
+    {
+        $max = (int)DB::value('SELECT MAX(sort_order) FROM projects WHERE org_id = ?', [org_id()]);
+        return $max ? $max + 1 : 0;
+    }
+
     /** Active projects of the current company, keyed by id. */
     public static function projects(bool $includeArchived = false): array
     {
-        $rows = DB::all('SELECT * FROM projects WHERE org_id = ?' . ($includeArchived ? '' : " AND status = 'active'") . ' ORDER BY name', [org_id()]);
+        $rows = DB::all('SELECT * FROM projects WHERE org_id = ?' . ($includeArchived ? '' : " AND status = 'active'") . ' ORDER BY ' . (self::projectsCanBeOrdered() ? 'sort_order, ' : '') . 'name', [org_id()]);
         $out = [];
         foreach ($rows as $r) $out[(int)$r['id']] = $r;
         return $out;

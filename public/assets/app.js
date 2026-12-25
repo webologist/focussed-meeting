@@ -368,6 +368,58 @@
     if (tog) { const input = $(tog.dataset.togglePassword); if (input) { input.type = input.type === 'password' ? 'text' : 'password'; tog.textContent = input.type === 'password' ? 'Show' : 'Hide'; } }
   });
 
+  // ---- Projects: drag to set priority (mouse, touch and pen), or arrow keys on the handle ----
+  const sortBody = $('[data-reorder]');
+  if (sortBody) {
+    const status = $('#order-status');
+    const rows = () => $$('tr[data-id]', sortBody);
+    const order = () => rows().map(r => r.dataset.id).join(',');
+    let saved = order(), dragging = null, pointer = null, queue = Promise.resolve();
+    const restore = ids => ids.split(',').forEach(id => { const r = rows().find(x => x.dataset.id === id); if (r) sortBody.appendChild(r); });
+    const save = () => {
+      queue = queue.then(async () => {   // one save at a time, always sending the latest order
+        const now = order();
+        if (now === saved) return;
+        status.textContent = 'Saving…';
+        try {
+          const r = await fetch(sortBody.dataset.reorder, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content }, body: new URLSearchParams({ order: now }) });
+          if (!r.ok || !(await r.json()).ok) throw new Error();
+          saved = now; status.textContent = 'Order saved';
+        } catch (e) { restore(saved); status.textContent = 'Could not save the order. Refresh the page and try again.'; }
+      });
+    };
+    sortBody.addEventListener('pointerdown', e => {
+      const h = e.target.closest('[data-drag]');
+      if (!h || dragging || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      dragging = h.closest('tr'); pointer = e.pointerId; dragging.classList.add('dragging');
+    });
+    document.addEventListener('pointermove', e => {
+      if (!dragging || e.pointerId !== pointer) return;
+      e.preventDefault();
+      if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 12);
+      const others = rows().filter(r => r !== dragging);
+      const before = others.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
+      if (dragging.nextElementSibling !== before) sortBody.insertBefore(dragging, before);
+    }, { passive: false });
+    const drop = e => {
+      if (!dragging || e.pointerId !== pointer) return;
+      dragging.classList.remove('dragging'); dragging = null;
+      save();
+    };
+    document.addEventListener('pointerup', drop);
+    document.addEventListener('pointercancel', drop);
+    sortBody.addEventListener('keydown', e => {
+      const h = e.target.closest('[data-drag]');
+      if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const row = h.closest('tr'), next = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+      if (!next) return;
+      sortBody.insertBefore(row, e.key === 'ArrowUp' ? next : next.nextElementSibling);
+      h.focus(); save();
+    });
+  }
+
   // ---- Meeting planner ----
   const planner = $('#planner');
   if (planner) initPlanner(planner);

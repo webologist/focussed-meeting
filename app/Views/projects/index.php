@@ -1,12 +1,13 @@
 <?php
 $active = array_filter($projects, fn($p) => $p['status'] === 'active');
 $archived = array_filter($projects, fn($p) => $p['status'] === 'archived');
-$row = function (array $p): string {
+$canDrag = $canOrder && count($active) > 1;
+$row = function (array $p) use ($canDrag): string {
     $canEdit = is_admin() || (int)$p['created_by'] === uid();
     $archivedP = $p['status'] === 'archived';
     ob_start(); ?>
-    <tr class="item" style="<?= $archivedP ? 'opacity:.6' : '' ?>">
-      <td style="min-width:220px"><div class="title"><?= e($p['name']) ?> <?= pri_pill($p['priority'] ?? 'medium') ?></div>
+    <tr class="item" data-id="<?= (int)$p['id'] ?>" style="<?= $archivedP ? 'opacity:.6' : '' ?>">
+      <td style="min-width:220px"><?php if ($canDrag && !$archivedP): ?><button type="button" class="drag-handle" data-drag aria-label="Move <?= e($p['name']) ?>. Drag, or use the up and down arrow keys." title="Drag to reorder">⠿</button><?php endif; ?><div class="title"><?= e($p['name']) ?> <?= pri_pill($p['priority'] ?? 'medium') ?></div>
         <?php if ($p['description']): ?><div class="sub"><?= e($p['description']) ?></div><?php endif; ?>
         <div class="sub">Started by <?= e($p['creator_name'] ?? '—') ?> · <?= e(fmt_local($p['created_at'], 'j M Y')) ?></div></td>
       <td class="num mono"><a class="linkish" href="<?= e(path('meetings', ['project' => $p['id'], 'tab' => (int)$p['upcoming'] ? null : 'past'])) ?>"><?= (int)$p['meetings'] ?></a><?php if ($p['next_meeting']): ?><div class="sub">next <?= e(fmt_date($p['next_meeting'], false)) ?></div><?php endif; ?></td>
@@ -41,10 +42,10 @@ $row = function (array $p): string {
   </div></form>
 
 <div class="panel">
-  <div class="panel-h"><h2>Active projects</h2><span class="faint small"><?= plural(count($active), 'project') ?></span></div>
+  <div class="panel-h"><h2>Active projects</h2><span class="faint small"><?php if ($canDrag): ?><span id="order-status" role="status">Drag ⠿ to set priority, top first</span> · <?php endif; ?><?= plural(count($active), 'project') ?></span></div>
   <?php if (!$active): ?><div class="empty">No projects yet. Create one above, or when you plan a meeting.</div><?php else: ?>
   <div class="tbl-wrap"><table class="compact" style="min-width:720px"><thead><tr><th>Project</th><th class="num">Meetings</th><th class="num">Open tasks</th><th class="num">Done</th><th></th></tr></thead>
-    <tbody><?php foreach ($active as $p) echo $row($p); ?></tbody></table></div>
+    <tbody<?= $canDrag ? ' data-reorder="' . e(path('projects/reorder')) . '"' : '' ?>><?php foreach ($active as $p) echo $row($p); ?></tbody></table></div>
   <?php endif; ?>
 </div>
 

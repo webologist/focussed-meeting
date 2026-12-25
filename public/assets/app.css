@@ -611,3 +611,9 @@ details.invite-preview[open] .invite-text{margin-top:8px}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 .pw-row{display:flex;gap:6px}
 .pw-row input{flex:1;min-width:0}
+/* Drag to reorder projects */
+tr.item td:has(>.drag-handle){position:relative;padding-left:34px}
+.drag-handle{position:absolute;left:2px;top:6px;padding:4px 8px;border:0;background:none;color:inherit;opacity:.5;font-size:1.1rem;cursor:grab;touch-action:none;user-select:none}
+.drag-handle:hover,.drag-handle:focus-visible{opacity:1}
+tr.item.dragging td{background:var(--surface-2)}
+tr.item.dragging .drag-handle{cursor:grabbing;opacity:1}

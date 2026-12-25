@@ -72,6 +72,7 @@ $columns = [
     ['actions', 'acked_at', 'DATETIME NULL AFTER seen_at'],
     ['users', 'deleted_at', 'DATETIME NULL AFTER last_login_at'],
     ['projects', 'priority', "ENUM('high','medium','low') NOT NULL DEFAULT 'medium' AFTER status"],
+    ['projects', 'sort_order', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER priority'],
 ];
 foreach ($columns as [$t, $c, $def]) {
     if (!column_exists($t, $c)) $run("ALTER TABLE `$t` ADD COLUMN `$c` $def");

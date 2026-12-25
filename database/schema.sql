@@ -122,6 +122,7 @@ CREATE TABLE projects (
   description  VARCHAR(500) NULL,
   status       ENUM('active','archived') NOT NULL DEFAULT 'active',
   priority     ENUM('high','medium','low') NOT NULL DEFAULT 'medium',
+  sort_order   INT UNSIGNED NOT NULL DEFAULT 0,
   created_by   INT UNSIGNED NULL,
   created_at   DATETIME NOT NULL,
   updated_at   DATETIME NULL,
