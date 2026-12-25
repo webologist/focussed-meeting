@@ -25,7 +25,7 @@
   .paper .signs{display:flex;justify-content:space-between;gap:40px;margin-top:28px}
   .paper .signs.one{justify-content:flex-end}
   .paper .signs>div{flex:0 1 240px;font-size:.85rem;color:#374151}
-  .paper .signs span{display:block;border-bottom:1px solid #111;height:36px;margin-bottom:6px}
+  .paper .signs span:first-child{display:block;border-bottom:1px solid #111;height:36px;margin-bottom:6px}
   .paper p{margin:0}
   .paper.letter{gap:16px}
   .paper + .paper{margin-top:16px}
@@ -36,6 +36,7 @@
     .paper{box-shadow:none;padding:0;max-width:none}
     .paper + .paper{margin-top:0}
     .page-break{break-before:page}
+    .paper ol>li{break-inside:avoid}
     @page{size:A4;margin:16mm}
   }
 </style>

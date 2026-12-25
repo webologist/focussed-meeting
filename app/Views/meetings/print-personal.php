@@ -14,7 +14,13 @@ $where = $m['platform'] === 'inperson' ? ($m['location'] ?: 'the office (room to
   <p>You are cordially invited to attend <b><?= e($m['title']) ?></b><?= $project ? ' for the <b>' . e($project['name']) . '</b> project' : '' ?>, to be held on <b><?= e($day) ?>, <?= e(fmt_date($m['meeting_date'])) ?></b> from <b><?= e(fmt_time($m['start_time'])) ?></b> to <b><?= e(fmt_time(meeting_end($m))) ?></b> (<?= (int)$m['duration_min'] ?> minutes) at <?= e($where) ?>.<?php if ($series): ?> This meeting repeats <?= e(\App\Services\Meetings::repeatPhrase((string)$m['recurrence'])) ?> until <?= e(fmt_date($series['last_date'])) ?> (<?= (int)$series['count'] ?> meetings).<?php endif; ?></p>
   <?php if ($m['personal_note']): ?><div class="letter-note"><?= e($m['personal_note']) ?></div><?php endif; ?>
   <div><div class="pk" style="margin-bottom:8px">Agenda</div>
-    <ol><?php foreach ($agenda as $p): ?><li><b><?= e($p['title']) ?></b><?= (int)$p['presenter_id'] === (int)$i['id'] ? ' <span class="meta">· presented by you</span>' : '' ?></li><?php endforeach; ?></ol></div>
+    <ol>
+      <?php foreach ($agenda as $p): ?>
+      <li><b><?= e($p['title']) ?></b><?php $meta = array_filter([(int)$p['presenter_id'] === (int)$i['id'] ? 'presented by you' : $p['presenter_name'], $p['minutes_allotted'] ? $p['minutes_allotted'] . ' min' : null]); if ($meta): ?> <span class="meta">· <?= e(implode(' · ', $meta)) ?></span><?php endif; ?>
+        <?php if ($p['details']): ?><div class="d"><?= e($p['details']) ?></div><?php endif; ?>
+        <?php if ($p['subpoints']): ?><ul><?php foreach ($p['subpoints'] as $s): ?><li><?= e($s) ?></li><?php endforeach; ?></ul><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ol></div>
   <p>Kindly confirm your attendance<?= $i['status'] === 'active' ? ' in ' . e(config('app.name')) : '' ?>. Minutes and action items will be shared after the meeting.</p>
   <div class="signs one"><div><span></span><?= e($m['organizer_name']) ?><br><span class="meta">Host</span></div></div>
 </article>
