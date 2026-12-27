@@ -4,14 +4,15 @@
 use App\Services\Actions;
 $t = $t ?? fn($s) => (string)$s;
 $lang = $lang ?? null;
-$present = array_filter($invitees, fn($i) => (int)$i['attended'] === 1);
 $where = $m['platform'] === 'inperson' ? ($m['location'] ?: '—') : platform_label($m['platform']) . ($m['join_url'] ? ' · ' . $m['join_url'] : '');
 $day = gmdate('l', strtotime($m['meeting_date'] . ' 00:00:00 UTC'));
 // Host first, then everyone else by name
 $roster = array_merge(array_filter($invitees, fn($i) => (int)$i['id'] === (int)$m['organizer_id']), array_filter($invitees, fn($i) => (int)$i['id'] !== (int)$m['organizer_id']));
+$absent = array_filter($roster, fn($i) => (int)$i['attended'] !== 1);
+$present = array_filter($roster, fn($i) => (int)$i['attended'] === 1);
+$who = fn($i) => $i['name'] . ((int)$i['id'] === (int)$m['organizer_id'] ? ' (' . ($lang ? $t('Chairperson') : 'Chair') . ')' : '');
 $p = !empty($print);
 $when = $day . ', ' . fmt_date($m['meeting_date']) . ', ' . fmt_range($m);
-$lead = 'The meeting ' . $m['title'] . ' was held on ' . $when . ($m['platform'] === 'inperson' ? ' at ' . ($m['location'] ?: 'the office') : ' over ' . platform_label($m['platform'])) . ', chaired by ' . $m['organizer_name'] . '. ' . count($present) . ' of ' . count($invitees) . ' invited members were present, as recorded below.';
 ?>
 <article class="<?= $p ? 'paper' : 'mom' ?>" id="mom"<?= $lang ? ' lang="' . e($lang) . '"' : '' ?>>
   <div class="<?= $p ? 'rule' : 'mom-top' ?>">
@@ -25,27 +26,20 @@ $lead = 'The meeting ' . $m['title'] . ' was held on ' . $when . ($m['platform']
     <dt><?= e($lang ? $t('Chairperson') : 'Chaired by') ?></dt><dd><?= e($m['organizer_name']) ?><?= !empty($organizerTitle) ? ', ' . e($t($organizerTitle)) : '' ?></dd>
   </dl>
 
-  <section class="formal"><h3><?= e($t('Attendance')) ?></h3>
-    <?php if ($lang): ?><p class="formal-lead"><?= e($t($lead)) ?></p>
-    <?php else: ?><p class="formal-lead">The meeting <b><?= e($m['title']) ?></b> was held on <?= e($when) ?><?= $m['platform'] === 'inperson' ? ' at ' . e($m['location'] ?: 'the office') : ' over ' . e(platform_label($m['platform'])) ?>, chaired by <?= e($m['organizer_name']) ?>. <?= count($present) ?> of <?= count($invitees) ?> invited members were present, as recorded below.</p><?php endif; ?>
-    <div class="tbl-wrap"><table class="compact att"><thead><tr><th>#</th><th><?= e($t('Name')) ?></th><th><?= e($t('Designation')) ?></th><th><?= e($t('Role')) ?></th><th><?= e($t('Attendance')) ?></th></tr></thead><tbody>
-      <?php foreach (array_values($roster) as $n => $i): $isChair = (int)$i['id'] === (int)$m['organizer_id']; ?>
-      <tr><td class="mono"><?= $n + 1 ?></td><td><?= e($i['name']) ?></td><td><?= e($t($i['title'] ?: '—')) ?></td><td><?= e($isChair ? ($lang ? $t('Chairperson') : 'Chair') : $t('Member')) ?></td>
-        <td><?= (int)$i['attended'] === 1 ? '<span class="pill s-done">' . e($t('Present')) . '</span>' : '<span class="pill s-neutral">' . e($t('Absent')) . '</span>' ?></td></tr>
-      <?php endforeach; ?>
-    </tbody></table></div>
+  <section class="att-line"><h3><?= e($t('Attendance')) ?></h3>
+    <p><b><?= e($t('Present')) ?> (<?= count($present) ?>/<?= count($invitees) ?>):</b> <?= $present ? e(implode(', ', array_map($who, $present))) : '—' ?></p>
+    <?php if ($absent): ?><p><b><?= e($t('Absent')) ?> (<?= count($absent) ?>):</b> <?= e(implode(', ', array_map($who, $absent))) ?></p><?php endif; ?>
   </section>
 
-  <section><h3><?= e($t('Agenda and discussion')) ?></h3>
-    <ol class="disc">
-      <?php foreach ($agenda as $pt): ?><li><b><?= e($t($pt['title'])) ?></b><?= $pt['presenter_name'] ? ' <span class="tag">· ' . e($pt['presenter_name']) . '</span>' : '' ?><?= $pt['request_status'] === 'approved' ? ' <span class="tag">· ' . e($t('added with the chair’s permission')) . '</span>' : '' ?><p><?= $pt['discussion'] ? e($t($pt['discussion'])) : '<span class="faint">' . e($t('No minutes recorded.')) . '</span>' ?></p></li><?php endforeach; ?>
-    </ol></section>
-  <?php $decided = array_values(array_filter($agenda, fn($pt) => trim((string)($pt['decision'] ?? '')) !== '')); if ($decided): ?>
-  <section><h3><?= e($t('Decisions')) ?></h3>
-    <ol class="disc">
-      <?php foreach ($decided as $pt): ?><li><b><?= e($t($pt['decision'])) ?></b> <span class="tag">· <?= e($t($pt['title'])) ?></span></li><?php endforeach; ?>
-    </ol></section>
-  <?php endif; ?>
+  <section><h3><?= e($t('Minutes')) ?></h3>
+    <?php foreach (array_values($agenda) as $n => $pt): $decision = trim((string)($pt['decision'] ?? '')); ?>
+    <div class="adm">
+      <p><b><?= e($t('Agenda')) ?> <?= $n + 1 ?>: <?= e($t($pt['title'])) ?></b><?= $pt['presenter_name'] ? ' <span class="tag">· ' . e($pt['presenter_name']) . '</span>' : '' ?><?= $pt['request_status'] === 'approved' ? ' <span class="tag">· ' . e($t('added with the chair’s permission')) . '</span>' : '' ?></p>
+      <p><b><?= e($t('Discussion')) ?>:</b> <span class="adm-v"><?= $pt['discussion'] ? e($t($pt['discussion'])) : '<span class="faint">' . e($t('No minutes recorded.')) . '</span>' ?></span></p>
+      <p><b><?= e($t('Decision')) ?>:</b> <span class="adm-v"><?= $decision !== '' ? e($t($decision)) : '—' ?></span></p>
+    </div>
+    <?php endforeach; ?>
+  </section>
   <?php if (!empty($declined)): ?>
   <section><h3><?= e($t('Points requested but not added')) ?></h3>
     <ol class="disc">
@@ -54,18 +48,15 @@ $lead = 'The meeting ' . $m['title'] . ' was held on ' . $when . ($m['platform']
   <?php endif; ?>
   <section><h3><?= e($t('Action items')) ?></h3>
     <?php if (!$actions): ?><div class="faint"><?= e($t('No action items recorded.')) ?></div><?php else: ?>
-    <div class="tbl-wrap"><table class="compact"><thead><tr><th>#</th><th><?= e($t('Action')) ?></th><th><?= e($t('Responsible')) ?></th><th><?= e($t('Priority')) ?></th><th><?= e($t('Deadline')) ?></th><th><?= e($t('Status')) ?></th></tr></thead><tbody>
-      <?php foreach ($actions as $n => $x): ?><tr><td class="mono"><?= $n + 1 ?></td><td><?= e($t($x['title'])) ?></td><td><?= e($x['owner_name']) ?></td><td><?= pri_pill($x['priority'], $t) ?></td>
-        <td class="mono" style="white-space:nowrap"><?= e($t(fmt_date(Actions::effDeadline($x)))) ?><?= $x['new_deadline'] ? '<div class="sub">' . e($t('revised')) . '</div>' : '' ?></td>
-        <td><?= Actions::statusPill($x, $t) ?></td></tr><?php endforeach; ?>
-    </tbody></table></div><?php endif; ?>
+    <ol class="disc">
+      <?php foreach ($actions as $x): ?><li><?= e($t($x['title'])) ?><p><?= e($x['owner_name']) ?> · <?= e($t(ucfirst($x['priority']))) ?> · <?= e($t('Deadline')) ?> <?= e($t(fmt_date(Actions::effDeadline($x)))) ?><?= $x['new_deadline'] ? ' (' . e($t('revised')) . ')' : '' ?> · <?= Actions::statusPill($x, $t) ?></p></li><?php endforeach; ?>
+    </ol><?php endif; ?>
   </section>
   <?php if (!empty($carried)): ?>
   <section><h3><?= e($t('Still pending from earlier meetings')) ?> (<?= count($carried) ?>)</h3>
-    <div class="tbl-wrap"><table class="compact"><thead><tr><th>#</th><th><?= e($t('Action')) ?></th><th><?= e($t('Responsible')) ?></th><th><?= e($t('Deadline')) ?></th><th><?= e($t('Status')) ?></th></tr></thead><tbody>
-      <?php foreach ($carried as $n => $x): ?><tr><td class="mono"><?= $n + 1 ?></td><td><?= e($t($x['title'])) ?><div class="sub"><?= e($t($x['from_title'])) ?> · <?= e(fmt_date($x['from_date'], false)) ?></div></td><td><?= e($x['owner_name']) ?></td>
-        <td class="mono" style="white-space:nowrap"><?= e($t(fmt_date(Actions::effDeadline($x)))) ?></td><td><?= Actions::statusPill($x, $t) ?></td></tr><?php endforeach; ?>
-    </tbody></table></div>
+    <ol class="disc">
+      <?php foreach ($carried as $x): ?><li><?= e($t($x['title'])) ?><p><?= e($x['owner_name']) ?> · <?= e($t('Deadline')) ?> <?= e($t(fmt_date(Actions::effDeadline($x)))) ?> · <?= Actions::statusPill($x, $t) ?> · <?= e($t($x['from_title'])) ?>, <?= e(fmt_date($x['from_date'], false)) ?></p></li><?php endforeach; ?>
+    </ol>
   </section>
   <?php endif; ?>
   <?php if ($p): ?>

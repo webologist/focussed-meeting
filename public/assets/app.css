@@ -617,3 +617,10 @@ tr.item td:has(>.drag-handle){position:relative;padding-left:34px}
 .drag-handle:hover,.drag-handle:focus-visible{opacity:1}
 tr.item.dragging td{background:var(--surface-2)}
 tr.item.dragging .drag-handle{cursor:grabbing;opacity:1}
+
+/* ---- Minutes of meeting: short attendance, Agenda / Discussion / Decision ---- */
+.att-line p{margin:0;font-size:.9rem;line-height:1.6}
+.adm p{margin:0 0 4px;font-size:.9rem;line-height:1.6;overflow-wrap:anywhere}
+.adm+.adm{margin-top:6px}
+.adm-v{white-space:pre-wrap}
+@media print{.adm{break-inside:avoid}}
